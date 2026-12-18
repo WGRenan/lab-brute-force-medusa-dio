@@ -6,7 +6,7 @@ Todos os testes descritos neste repositório foram realizados exclusivamente em 
 * **Máquina alvo vulnerável:** Metasploitable 2 (`192.168.56.101`)
 * **Rede:** Rede interna / *Host-Only* (`192.168.56.0/24`) com conectividade validada via `ping` (`0%` de perda de pacotes)
 
-![Validação da rede](images/validacao-rede.png)
+![Validação da rede](images/validacao-rede.paint)
 
 # 🔍 Etapa 1: Reconhecimento e Enumeração de Serviços
 Para verificar o alcance do alvo e identificar portas e versões de serviços em execução, foi utilizado o **Nmap**:
@@ -27,14 +27,14 @@ Foram criadas listas enxutas e direcionadas para validar o fluxo de autenticaç�
 * `users.txt` (`msfadmin`, `user`, `ftp`)
 * `passwords.txt` (`msfadmin`, `123456`, `password`)
 
-![Resultado Nmap](images/nmap-enumeracao.png)
+![Resultado Nmap](images/nmap-enumeracao.paint)
 
 Comando executado no **Medusa**:
 
 ```bash
 medusa -h 192.168.56.101 -U users.txt -P passwords.txt -M ftp -t 6
 ```
-![Resultado Medusa](images/medusa-ftp.png)
+![Resultado Medusa](images/medusa-ftp.paint)
 
 ## Etapa 3: Validação Manual do Acesso e Inspeção Inicial
 
@@ -48,4 +48,4 @@ Durante a sessão autenticada como `msfadmin`:
 * Com `pwd`, confirmou-se o diretório `/home/msfadmin`.
 * Com `ls -la`, foram listados arquivos e diretórios do usuário (como `.profile`, `.rhosts`, `.ssh`, `.distcc`, `vulnerable` e o link simbólico `.bash_history -> /dev/null`).
 
-![Inspeção FTP](images/ftp-inspecao.png)
+![Inspeção FTP](images/ftp-inspecao.paint)
