@@ -59,3 +59,42 @@ A partir da simulação de força bruta com o **Medusa** contra o serviço FTP (
 * **Limitação de taxa (*rate limiting*) e bloqueio de origem:** ferramentas de autenticação automatizada como o Medusa enviam múltiplas tentativas em sequência. Configure *rate limiting*, bloqueio temporário por tentativas falhas ou soluções como **Fail2Ban** para restringir IPs que geram repetidas falhas de autenticação.
 * **Restrição de acesso por rede e *firewall*:** o serviço FTP não deve ficar exposto indiscriminadamente. Restrinja o acesso à porta `21/tcp` apenas a hosts e sub-redes autorizadas por meio de regras de *firewall* ou segmentação de rede.
 * **Monitoramento de *logs* e detecção de anomalias:** acompanhe os *logs* de autenticação e do daemon FTP para identificar picos de falhas de login seguidos de acesso bem-sucedido (`230 Login successful.`), especialmente vindos de origens fora do padrão.
+
+## Etapa 4: Simulação em Formulário Web / DVWA com Medusa
+
+Foi realizada uma simulação de teste de autenticação em formulário web contra o **DVWA** hospedado no alvo (`http://192.168.56.101/dvwa/login.php`), a partir do Kali Linux (`192.168.56.102`).
+
+### 1. Identificação do formulário de login
+Antes do teste automatizado, o endpoint de autenticação foi inspecionado no navegador para confirmar a rota e os campos do formulário (`Username`, `Password` e botão `Login`).
+
+![Tela de login do DVWA](images/login-dvwa.png)
+
+### 2. Preparação das listas e execução do Medusa
+Foram criadas listas locais enxutas (`users.txt` e `pass.txt`) e executado o módulo `http` do **Medusa** apontando para `/dvwa/login.php`:
+
+```bash
+echo -e "user\nmsfadmin\nadmin\nroot" > users.txt
+echo -e "123456\npassword\nqwerty\nmsfadmin" > pass.txt
+medusa -h 192.168.56.101 -U users.txt -P pass.txt -M http \
+  -m PAGE:'/dvwa/login.php' \
+  -m FORM:'username=^USER^&password=^PASS^&Login=Login' \
+  -m 'FAIL=Login failed' -t 6
+  ```
+  ## 3. Saída do terminal e análise de falso positivo
+
+Na saída extensa da execução, o Medusa exibiu avisos de `Invalid method (PAGE., FORM., FAIL=Login failed.)` seguidos de vários registros `ACCOUNT FOUND ... [SUCCESS]` para combinações distintas (`msfadmin`, `admin`, `user`, `root`).
+
+![Saída do Medusa no DVWA com falso positivo](images/medusa-dvwa-falso-positivo.png)
+
+### Observações técnicas e validação
+
+- Os avisos de método inválido indicam que os parâmetros do módulo HTTP não refletiram integralmente o fluxo real da aplicação (como cookie de sessão ativa e token anti-CSRF do DVWA), resultando em falsos positivos na classificação de sucesso.
+- Diferente do FTP (validado manualmente com `230 Login successful.`), este resultado deve ser registrado como evidência de calibração e limitação de ferramenta em formulários web, não como confirmação de comprometimento real.
+
+### 🛡️ Medidas de Defesa — Autenticação Web / Formulários
+
+- **Proteção anti-automação:** rate limiting por IP/usuário, bloqueio temporário progressivo e CAPTCHA após falhas repetidas.
+- **Sessão e anti-CSRF:** tokens CSRF validados no servidor, cookies com `HttpOnly`, `Secure` e `SameSite`, e controle estrito de redirecionamento/status HTTP.
+- **Credenciais e MFA:** bloqueio de senhas padrão/fracas e autenticação multifator (MFA) em rotas administrativas.
+- **Detecção e WAF:** monitoramento de picos de `POST /dvwa/login.php` e regras de WAF para tráfego automatizado.
+
