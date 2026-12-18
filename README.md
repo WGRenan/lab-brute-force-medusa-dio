@@ -49,3 +49,13 @@ Durante a sessão autenticada como `msfadmin`:
 * Com `ls -la`, foram listados arquivos e diretórios do usuário (como `.profile`, `.rhosts`, `.ssh`, `.distcc`, `vulnerable` e o link simbólico `.bash_history -> /dev/null`).
 
 ![Inspeção FTP](images/ftp-inspecao.png)
+
+### 🛡️ Medidas de Defesa e Mitigação — Serviço FTP
+
+A partir da simulação de força bruta com o **Medusa** contra o serviço FTP (`21/tcp`, `vsftpd 2.3.4`) no alvo (`192.168.56.101`), destacam-se as seguintes medidas defensivas:
+
+* **Substituição de FTP por protocolos seguros (SFTP / FTPS):** o FTP tradicional transmite credenciais e dados em texto claro, facilitando interceptação na rede. Em ambientes reais, deve ser substituído por **SFTP** (sobre SSH) ou **FTPS**, além de desativar serviços legados e vulneráveis quando não forem necessários.
+* **Política de senhas fortes e bloqueio de contas padrão:** contas de sistema ou serviço com senhas triviais ou iguais ao nome de usuário (como `msfadmin:msfadmin`) facilitam ataques automatizados. Exija senhas longas/complexas, remova ou desative contas padrão não utilizadas e aplique o princípio do menor privilégio.
+* **Limitação de taxa (*rate limiting*) e bloqueio de origem:** ferramentas de autenticação automatizada como o Medusa enviam múltiplas tentativas em sequência. Configure *rate limiting*, bloqueio temporário por tentativas falhas ou soluções como **Fail2Ban** para restringir IPs que geram repetidas falhas de autenticação.
+* **Restrição de acesso por rede e *firewall*:** o serviço FTP não deve ficar exposto indiscriminadamente. Restrinja o acesso à porta `21/tcp` apenas a hosts e sub-redes autorizadas por meio de regras de *firewall* ou segmentação de rede.
+* **Monitoramento de *logs* e detecção de anomalias:** acompanhe os *logs* de autenticação e do daemon FTP para identificar picos de falhas de login seguidos de acesso bem-sucedido (`230 Login successful.`), especialmente vindos de origens fora do padrão.
