@@ -114,7 +114,6 @@ enum4linux -a 192.168.56.101 | tee enum4_output.txt
 
 A enumeração identificou o domínio/grupo `WORKGROUP` e o host `METASPLOITABLE`. Na listagem de contas, foram observados usuários locais/domínio como `tomcat55`, `sync`, `uucp`, `root`, `msfadmin`, `service`, `daemon`, `bin`, `proxy`, entre outros:
 
-![Listagem de usuários SMB com enum4linux](images/enum4-list.png)
 
 ### 2. Criação das listas para password spraying
 
