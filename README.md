@@ -98,3 +98,78 @@ Na saída extensa da execução, o Medusa exibiu avisos de `Invalid method (PAGE
 - **Credenciais e MFA:** bloqueio de senhas padrão/fracas e autenticação multifator (MFA) em rotas administrativas.
 - **Detecção e WAF:** monitoramento de picos de `POST /dvwa/login.php` e regras de WAF para tráfego automatizado.
 
+## 🖧 Etapa 5: Enumeração SMB e Princípios de Password Spraying
+
+Na cadeia de ataque documentada no laboratório (`192.168.56.102` → `192.168.56.101`), a enumeração via SMB precede o *password spraying* para mapear contas e partilhas antes de qualquer tentativa de autenticação.
+
+### 1. Enumeração com `enum4linux`
+
+Execução do reconhecimento SMB contra o alvo `METASPLOITABLE` (`192.168.56.101`, `Samba 3.0.20-Debian`), registrando a saída em arquivo para inspeção de *workgroup*, contas e partilhas:
+
+```bash
+enum4linux -a 192.168.56.101 | tee enum4_output.txt
+```
+
+![Informações iniciais do alvo e workgroup via enum4linux](images/enum4-inicio.png)
+
+A enumeração identificou o domínio/grupo `WORKGROUP` e o host `METASPLOITABLE`. Na listagem de contas, foram observados usuários locais/domínio como `tomcat55`, `sync`, `uucp`, `root`, `msfadmin`, `service`, `daemon`, `bin`, `proxy`, entre outros:
+
+![Listagem de usuários SMB com enum4linux](images/enum4-list.png)
+
+### 2. Criação das listas para password spraying
+
+A partir das contas mapeadas/esperadas no ambiente e de senhas comuns/padrão, foram montadas listas enxutas para testar uma senha por rodada em múltiplas contas (diferente do brute force combinatório tradicional):
+
+```bash
+echo -e "user\nmsfadmin\nservice" > smb_users.txt
+echo -e "password\n123456\nWelcome123\nmsfadmin" > senhas_spray.txt
+```
+
+![Criação das listas de usuários e senhas para spray](images/user-list.png)
+
+### 3. Ataque com Medusa
+
+Simulação em rodadas espaçadas e de baixa concorrência (`-t 2`), aplicando cada senha contra o conjunto de usuários para reduzir o ruído e o risco de bloqueio imediato por conta:
+
+```bash
+medusa -h 192.168.56.101 -U smb_users.txt -P senhas_spray.txt -M smbnt -t 2 -T 50
+```
+
+![Resultado do password spraying SMB com Medusa](images/ataque.png)
+
+**Resultado:** foi confirmada a credencial válida `msfadmin:msfadmin`:
+
+```text
+ACCOUNT FOUND: [smbnt] Host: 192.168.56.101 User: msfadmin Password: msfadmin [SUCCESS (ADMIN$ - Access Allowed)]
+```
+
+### 4. Validação manual com `smbclient`
+
+A credencial encontrada foi validada manualmente no serviço SMB, listando os compartilhamentos disponíveis:
+
+```bash
+smbclient -L //192.168.56.101 -U msfadmin
+```
+
+![Validação dos compartilhamentos SMB com smbclient](images/smb-resultado.png)
+
+**Partilhas observadas:** `print$`, `tmp` (*oh noes!*), `opt`, `IPC$`, `ADMIN$` e `msfadmin` (*Home Directories*), no servidor `METASPLOITABLE` (`Samba 3.0.20-Debian`), grupo `WORKGROUP`.
+
+> **Observação:** apenas credenciais efetivamente aceitas pelo serviço — e confirmadas manualmente — são registradas como comprometimento real; respostas ambíguas ou bloqueios entram como limitação/ruído da ferramenta.
+
+### Medidas de Defesa e Mitigação — Serviço SMB
+
+* **Restrição de SMB e sessões nulas:** desativar enumeração anônima, restringir `445/tcp` e `139/tcp` por firewall/segmentação e remover ou limitar partilhas como `tmp` e `IPC$`.
+* **Atualização e remoção de protocolos legados:** desativar SMBv1 e atualizar o Samba/SMB (a versão `3.0.20-Debian` é antiga e possui vulnerabilidades conhecidas).
+* **Detecção de password spraying:** correlacionar falhas de login distribuídas entre várias contas a partir da mesma origem ou em janela curta, em vez de alertar apenas por conta isolada.
+* **Identidade e MFA:** eliminar senhas padrão/reutilizadas (como `msfadmin:msfadmin`), desativar contas de serviço sem login interativo e exigir MFA onde suportado.
+* **Controle de privilégios nos compartilhamentos:** aplicar o princípio do menor privilégio e restringir o acesso a `ADMIN$` e diretórios home apenas a administradores autorizados.
+
+---
+
+## Considerações Finais e Aprendizados
+
+* Compreensão prática de ataques de força bruta e *password spraying* em diferentes serviços (FTP, Web e SMB) utilizando o **Medusa** no Kali Linux.
+* Importância da validação manual e do senso crítico na análise de saídas de ferramentas automatizadas (identificação de falsos positivos em formulários web com redirecionamento/sessão).
+* Reconhecimento de que senhas padrão/fracas (`msfadmin:msfadmin`) e serviços legados expostos continuam sendo vetores críticos de comprometimento.
+* Documentação estruturada de processos técnicos, evidências e propostas de mitigação voltadas à defesa.
