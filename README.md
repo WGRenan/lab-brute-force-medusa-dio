@@ -22,13 +22,13 @@ Principais serviços identificados no alvo (`192.168.56.101`):
 
 ## Etapa 2: Teste de Autenticação / Força Bruta em FTP com Medusa
 Foram criadas listas enxutas e direcionadas para validar o fluxo de autenticação com controle e clareza:
-* `user.txt` (`msfadmin`, `user`, `ftp`)
+* `users.txt` (`msfadmin`, `user`, `ftp`)
 * `passwords.txt` (`msfadmin`, `123456`, `password`)
 
 Comando executado no **Medusa**:
 
 ```bash
-medusa -h 192.168.56.101 -U user.txt -P passwords.txt -M ftp -t 6
+medusa -h 192.168.56.101 -U users.txt -P passwords.txt -M ftp -t 6
 ```
 ## Etapa 3: Validação Manual do Acesso e Inspeção Inicial
 
